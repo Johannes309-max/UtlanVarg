@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Utlån Vargheim</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body { font-family: 'Roboto', sans-serif; background: #f4f6f9; color: #333; }
+.navbar-brand { font-weight: 700; }
+.card { box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-bottom: 15px; }
+.item-card { transition: transform 0.2s; }
+.item-card:hover { transform: translateY(-5px); }
+.overdue { background-color: #ffebee; border-left: 4px solid #f44336; }
+.search-bar { margin-bottom: 20px; }
+.tab-content { margin-top: 20px; }
+.list-group-item { cursor: pointer; }
+.history-list { max-height: 300px; overflow-y: auto; }
+.admin-btn { margin-right: 5px; margin-top: 5px; }
+#adminPanel { display: none; margin-bottom: 20px; }
+</style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-light bg-light mb-4">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="#">Utlån Vargheim</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto">
+        <li class="nav-item"><a class="nav-link" href="#" onclick="showAdminLogin()">Admin login</a></li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- Admin login panel -->
+  <div id="loginPanel" class="mb-3" style="display:none;">
+    <h5>Admin-login</h5>
+    <input type="text" id="adminUser" placeholder="Brukernavn" class="form-control mb-1">
+    <input type="password" id="adminPass" placeholder="Passord" class="form-control mb-1">
+    <button class="btn btn-primary mb-2" onclick="loginAdmin()">Logg inn</button>
+    <p id="loginMsg" style="color:red;"></p>
+  </div>
+
+  <!-- Admin panel (legg til ny gjenstand) -->
+  <div id="adminPanel">
+    <button class="btn btn-success mb-3" onclick="addItemModal()">Legg til ny gjenstand</button>
+    <button class="btn btn-secondary mb-3" onclick="exportData()">Eksporter data</button>
+    <button class="btn btn-secondary mb-3" onclick="importData()">Importer data</button>
+  </div>
+
+  <!-- Search and filter -->
+  <div class="search-bar row">
+    <div class="col-md-6">
+      <input id="searchInput" class="form-control" placeholder="Søk etter navn eller kategori..." oninput="render()">
+    </div>
+    <div class="col-md-3">
+      <select id="categoryFilter" class="form-select" onchange="render()">
+        <option value="">Alle kategorier</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <select id="sortFilter" class="form-select" onchange="render()">
+        <option value="name">Sorter etter navn (A-Å)</option>
+        <option value="popular">Sorter etter popularitet</option>
+        <option value="loanDate">Sorter etter utlånsdato</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Tab view -->
+  <ul class="nav nav-tabs mb-3" id="viewTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="grid-tab" data-bs-toggle="tab" data-bs-target="#grid-view" type="button">Grid-visning</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="list-tab" data-bs-toggle="tab" data-bs-target="#list-view" type="button">Liste-visning</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="popular-tab" data-bs-toggle="tab" data-bs-target="#popular-view" type="button">Mest populære</button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="grid-view">
+      <div id="itemsGrid" class="row row-cols-1 row-cols-md-3 g-4"></div>
+    </div>
+    <div class="tab-pane fade" id="list-view">
+      <div id="itemsList" class="list-group"></div>
+    </div>
+    <div class="tab-pane fade" id="popular-view">
+      <div id="popularList" class="list-group"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Add / Edit modals -->
+<div class="modal fade" id="itemModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="itemModalTitle">Legg til gjenstand</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input id="modalName" class="form-control mb-2" placeholder="Navn på gjenstand">
+        <input id="modalLocation" class="form-control mb-2" placeholder="Plassering">
+        <select id="modalCat" class="form-select mb-2">
+          <option value="">Velg kategori</option>
+          <option value="DVD">DVD</option>
+          <option value="Bok">Bok</option>
+          <option value="Sykkel">Sykkel</option>
+          <option value="Verktøy">Verktøy</option>
+          <option value="Elektronikk">Elektronikk</option>
+          <option value="Annet">Annet</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Avbryt</button>
+        <button class="btn btn-primary" id="modalSaveBtn">Lagre</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- History modal -->
+<div class="modal fade" id="historyModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Lånehistorikk</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <ul id="historyList" class="list-group history-list"></ul>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Lukk</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+let items = JSON.parse(localStorage.getItem('utlan_items')||'[]');
+let currentEditIndex = -1;
+
+const ADMIN_USER = "GSV";
+const ADMIN_PASS = "Vargheim2508";
+
+function save() { localStorage.setItem('utlan_items', JSON.stringify(items)); }
+function showAdminLogin(){ document.getElementById('loginPanel').style.display='block'; }
+function loginAdmin(){
+  const user = document.getElementById('adminUser').value;
+  const pass = document.getElementById('adminPass').value;
+  if(user===ADMIN_USER && pass===ADMIN_PASS){
+    sessionStorage.setItem('loggedIn','true');
+    document.getElementById('loginPanel').style.display='none';
+    document.getElementById('adminPanel').style.display='block';
+    render();
+  } else { document.getElementById('loginMsg').textContent="Feil brukernavn/passord!"; }
+}
+
+function addItemModal(){
+  currentEditIndex=-1;
+  document.getElementById('modalName').value='';
+  document.getElementById('modalLocation').value='';
+  document.getElementById('modalCat').value='';
+  document.getElementById('itemModalTitle').innerText='Legg til gjenstand';
+  new bootstrap.Modal(document.getElementById('itemModal')).show();
+  document.getElementById('modalSaveBtn').onclick=saveItem;
+}
+
+function saveItem(){
+  const name=document.getElementById('modalName').value.trim();
+  const loc=document.getElementById('modalLocation').value.trim();
+  const cat=document.getElementById('modalCat').value.trim();
+  if(!name || !cat) return alert("Navn og kategori er påkrevd!");
+  if(currentEditIndex===-1){
+    items.push({name, location:loc, cat, borrower:'', status:'Hjemme', loanDate:'', dueDate:'', returnDate:'', loanCount:0, history:[]});
+  } else {
+    items[currentEditIndex].name=name;
+    items[currentEditIndex].location=loc;
+    items[currentEditIndex].cat=cat;
+  }
+  save(); render();
+  bootstrap.Modal.getInstance(document.getElementById('itemModal')).hide();
+}
+
+function deleteItem(i){
+  if(confirm("Er du sikker på at du vil slette denne gjenstanden?")){
+    items.splice(i,1); save(); render();
+  }
+}
+
+function editItem(i){
+  currentEditIndex=i;
+  document.getElementById('modalName').value=items[i].name;
+  document.getElementById('modalLocation').value=items[i].location;
+  document.getElementById('modalCat').value=items[i].cat;
+  document.getElementById('itemModalTitle').innerText='Rediger gjenstand';
+  new bootstrap.Modal(document.getElementById('itemModal')).show();
+  document.getElementById('modalSaveBtn').onclick=saveItem;
+}
+
+function showHistory(i){
+  const list=document.getElementById('historyList');
+  list.innerHTML='';
+  items[i].history.forEach(entry=>{
+    const li=document.createElement('li');
+    li.className='list-group-item';
+    li.innerHTML=`Lånt til: ${entry.borrower}<br>Utlånt: ${entry.loanDate}<br>Forventet tilbake: ${entry.dueDate}<br>Returnert: ${entry.returnDate||'-'}`;
+    list.appendChild(li);
+  });
+  new bootstrap.Modal(document.getElementById('historyModal')).show();
+}
+
+function updateCategoryFilter(){
+  const select=document.getElementById("categoryFilter");
+  const uniqueCats=[...new Set(items.map(i=>i.cat))].sort();
+  select.innerHTML='<option value="">Alle kategorier</option>';
+  uniqueCats.forEach(c=>{
+    const option=document.createElement('option');
+    option.value=c; option.textContent=c;
+    select.appendChild(option);
+  });
+}
+
+function exportData(){
+  const dataStr = JSON.stringify(items);
+  const dataUri = 'data:application/json;charset=utf-8,' + encodeURIComponent(dataStr);
+  const link = document.createElement('a');
+  link.setAttribute('href',dataUri); link.setAttribute('download','utlan_data.json'); link.click();
+}
+
+function importData(){
+  const input=document.createElement('input');
+  input.type='file'; input.accept='.json';
+  input.onchange=e=>{
+    const file=e.target.files[0];
+    const reader=new FileReader();
+    reader.readAsText(file,'UTF-8');
+    reader.onload=()=>{ items=JSON.parse(reader.result).map(i=>({...i, history:i.history||[]})); save(); render(); }
+  };
+  input.click();
+}
+
+function render(){
+  updateCategoryFilter();
+  const search=document.getElementById("searchInput").value.toLowerCase();
+  const selectedCat=document.getElementById("categoryFilter").value;
+  const sortBy=document.getElementById("sortFilter").value;
+
+  let filtered=items.filter(i=>{
+    const match=i.name.toLowerCase().includes(search)||i.cat.toLowerCase().includes(search);
+    const catMatch=!selectedCat||i.cat===selectedCat;
+    return match&&catMatch;
+  });
+
+  filtered.sort((a,b)=>{
+    if(sortBy==='popular') return b.loanCount - a.loanCount;
+    if(sortBy==='loanDate') return new Date(b.loanDate||0)-new Date(a.loanDate||0);
+    return a.name.localeCompare(b.name);
+  });
+
+  const grid=document.getElementById("itemsGrid"); grid.innerHTML='';
+  const list=document.getElementById("itemsList"); list.innerHTML='';
+  const popular=document.getElementById("popularList"); popular.innerHTML='';
+
+  const today=new Date().toISOString().split('T')[0];
+
+  filtered.forEach((item,i)=>{
+    const isOverdue=item.dueDate && !item.returnDate && item.dueDate<today;
+    // Grid
+    const col=document.createElement('div'); col.className='col';
+    col.innerHTML=`
+      <div class="card item-card ${isOverdue?'overdue':''}">
+        <div class="card-body">
+          <h5>${item.name}</h5>
+          <p>Kategori: ${item.cat}</p>
+          <p>Plassering: ${item.location||'-'}</p>
+          <p>Status: ${item.status}</p>
+          <p>Lånt av: ${item.borrower||'-'}</p>
+          <p>Utlånt: ${item.loanDate||'-'}</p>
+          <p>Forventet tilbake: ${item.dueDate||'-'}</p>
+          <p>Innlevert: ${item.returnDate||'-'}</p>
+          <p>Lån totalt: ${item.loanCount}</p>
+          <div id="adminBtns${i}"></div>
+        </div>
+      </div>`;
+    grid.appendChild(col);
+
+    if(sessionStorage.getItem('loggedIn')==='true'){
+      const btnDiv=document.getElementById(`adminBtns${i}`);
+      btnDiv.innerHTML=`
+        <button class="btn btn-warning btn-sm admin-btn" onclick="editItem(${i})">Rediger</button>
+        <button class="btn btn-danger btn-sm admin-btn" onclick="deleteItem(${i})">Slett</button>`;
+    }
+
+    // List view
+    const listItem=document.createElement('div');
+    listItem.className=`list-group-item ${isOverdue?'overdue':''}`;
+    listItem.innerHTML=`
+      <h5>${item.name} (${item.cat})</h5>
+      <p>Status: ${item.status} | Lån: ${item.loanCount}</p>
+      <div class="d-flex">
+        <button class="btn btn-sm btn-info me-1" onclick="showHistory(${i})">Historikk</button>
+      </div>`;
+    list.appendChild(listItem);
+
+    // Popular
+    const popItem=document.createElement('div');
+    popItem.className='list-group-item';
+    popItem.innerHTML=`<h5>${item.name} (${item.cat})</h5><p>Lån totalt: ${item.loanCount} | Status: ${item.status}</p>`;
+    popular.appendChild(popItem);
+  });
+}
+
+render();
+</script>
+</body>
+</html>
